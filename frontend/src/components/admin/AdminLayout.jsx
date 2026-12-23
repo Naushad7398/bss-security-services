@@ -14,6 +14,12 @@ import {
   ChevronRight,
   ShieldCheck,
   User,
+  UserCheck,
+  CalendarCheck,
+  ShieldAlert,
+  FileCheck2,
+  UserPlus,
+  IndianRupee,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 
@@ -72,9 +78,45 @@ export const AdminLayout = ({ children }) => {
       end: false,
     },
     {
+      name: 'Document Verification',
+      path: '/admin/document-verification',
+      icon: FileCheck2,
+      end: false,
+    },
+    {
+      name: 'Future Contact Candidates',
+      path: '/admin/future-candidates',
+      icon: UserPlus,
+      end: false,
+    },
+    {
       name: 'Contact Queries',
       path: '/admin/contact-queries',
       icon: MessageSquare,
+      end: false,
+    },
+    {
+      name: 'Supervisors',
+      path: '/admin/supervisors',
+      icon: UserCheck,
+      end: false,
+    },
+    {
+      name: 'Security Guards',
+      path: '/admin/guards',
+      icon: ShieldAlert,
+      end: false,
+    },
+    {
+      name: 'Attendance Reports',
+      path: '/admin/attendance',
+      icon: CalendarCheck,
+      end: false,
+    },
+    {
+      name: 'Payroll Management',
+      path: '/admin/payroll',
+      icon: IndianRupee,
       end: false,
     },
   ]

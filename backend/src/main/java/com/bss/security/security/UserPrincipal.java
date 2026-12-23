@@ -15,15 +15,22 @@ public class UserPrincipal implements UserDetails {
     private final String email;
     private final String password;
     private final boolean enabled;
+    private final int tokenVersion;
     private final Collection<? extends GrantedAuthority> authorities;
 
     public UserPrincipal(Long id, String fullName, String email, String password, boolean enabled,
                          Collection<? extends GrantedAuthority> authorities) {
+        this(id, fullName, email, password, enabled, 0, authorities);
+    }
+
+    public UserPrincipal(Long id, String fullName, String email, String password, boolean enabled,
+                         int tokenVersion, Collection<? extends GrantedAuthority> authorities) {
         this.id = id;
         this.fullName = fullName;
         this.email = email;
         this.password = password;
         this.enabled = enabled;
+        this.tokenVersion = tokenVersion;
         this.authorities = authorities;
     }
 
@@ -35,6 +42,7 @@ public class UserPrincipal implements UserDetails {
                 user.getEmail(),
                 user.getPassword(),
                 user.isEnabled(),
+                user.getTokenVersion(),
                 Collections.singletonList(authority)
         );
     }
@@ -49,6 +57,10 @@ public class UserPrincipal implements UserDetails {
 
     public String getEmail() {
         return email;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
     }
 
     @Override

@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Shield, Phone, Mail, MapPin, ShieldCheck } from 'lucide-react'
+import { Shield, Phone, Mail, MapPin, ShieldCheck, Lock } from 'lucide-react'
 import Container from '../common/Container'
 
 // Import BSS logo from src/assets/images/
@@ -54,6 +54,15 @@ export const Footer = () => {
               <li><Link to="/industries" className="hover:text-amber-400 transition-colors">Industries Protected</Link></li>
               <li><Link to="/careers" className="hover:text-amber-400 transition-colors">Careers & Recruitment</Link></li>
               <li><Link to="/contact" className="hover:text-amber-400 transition-colors">Contact Corporate Desk</Link></li>
+              <li className="pt-2 border-t border-slate-800/80">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-semibold transition-colors"
+                >
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Staff Login</span>
+                </Link>
+              </li>
             </ul>
           </div>
 

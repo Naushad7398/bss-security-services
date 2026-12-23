@@ -41,6 +41,7 @@ public class JwtTokenProvider {
                 .claim("email", userPrincipal.getEmail())
                 .claim("fullName", userPrincipal.getFullName())
                 .claim("role", role)
+                .claim("tokenVersion", userPrincipal.getTokenVersion())
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(key)
@@ -56,6 +57,7 @@ public class JwtTokenProvider {
                 .claim("email", user.getEmail())
                 .claim("fullName", user.getFullName())
                 .claim("role", "ROLE_" + user.getRole().name())
+                .claim("tokenVersion", user.getTokenVersion())
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(key)
@@ -85,6 +87,20 @@ public class JwtTokenProvider {
                 .getPayload();
 
         return claims.get("email", String.class);
+    }
+
+    public Integer getTokenVersionFromJWT(String token) {
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(key)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            Number version = claims.get("tokenVersion", Number.class);
+            return version != null ? version.intValue() : null;
+        } catch (Exception ex) {
+            return null;
+        }
     }
 
     public boolean validateToken(String authToken) {
