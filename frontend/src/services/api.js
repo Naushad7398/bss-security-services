@@ -189,6 +189,34 @@ export const authApi = {
     request('/auth/me', {
       method: 'GET',
     }),
+
+  // POST /api/auth/forgot-password
+  forgotPassword: (email) =>
+    request('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  // POST /api/auth/verify-otp
+  verifyOtp: ({ email, otp }) =>
+    request('/auth/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email, otp }),
+    }),
+
+  // POST /api/auth/resend-otp
+  resendOtp: (email) =>
+    request('/auth/resend-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  // POST /api/auth/reset-password
+  resetPassword: ({ resetToken, newPassword, confirmPassword }) =>
+    request('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ resetToken, newPassword, confirmPassword }),
+    }),
 };
 
 /**
@@ -253,7 +281,83 @@ export const applicationsApi = {
     request(`/applications/my/${id}`, {
       method: 'GET',
     }),
+
+  // PATCH /api/applications/my/{id}/withdraw-consent
+  withdrawMyConsent: (id) =>
+    request(`/applications/my/${id}/withdraw-consent`, {
+      method: 'PATCH',
+    }),
+
+  // GET /api/applications/my/{applicationId}/documents
+  getMyDocuments: (applicationId) =>
+    request(`/applications/my/${applicationId}/documents`, {
+      method: 'GET',
+    }),
+
+  // POST /api/applications/my/{applicationId}/documents
+  uploadMyDocuments: (applicationId, formData) =>
+    request(`/applications/my/${applicationId}/documents`, {
+      method: 'POST',
+      body: formData,
+    }),
 };
+
+/**
+ * Authenticated binary fetch helper for private photos and encrypted verification documents.
+ */
+export async function fetchAuthorizedBlob(endpointPath) {
+  const token = getAuthToken();
+  const normalized = endpointPath.startsWith('/api/')
+    ? endpointPath.slice(4)
+    : endpointPath.startsWith('api/')
+      ? endpointPath.slice(3)
+      : endpointPath;
+  const url = `${API_BASE_URL.replace(/\/+$/, '')}/${normalized.replace(/^\/+/, '')}`;
+
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    let message = `Failed to load private file (HTTP ${response.status})`;
+    try {
+      const text = await response.text();
+      if (text) {
+        const parsed = JSON.parse(text);
+        if (parsed?.message) message = parsed.message;
+      }
+    } catch {
+      // Keep fallback message
+    }
+    throw new Error(message);
+  }
+
+  const blob = await response.blob();
+  const contentDisposition = response.headers.get('content-disposition') || '';
+  const match = contentDisposition.match(/filename="?([^"]+)"?/i);
+  return {
+    blob,
+    mimeType: response.headers.get('content-type') || blob.type || 'application/octet-stream',
+    filename: match ? match[1] : 'document',
+  };
+}
+
+/**
+ * Triggers a browser file download using an authenticated binary endpoint.
+ */
+export async function downloadAuthorizedFile(endpointPath, fallbackFilename) {
+  const { blob, filename } = await fetchAuthorizedBlob(endpointPath);
+  const blobUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = filename && filename !== 'document' ? filename : fallbackFilename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(blobUrl);
+}
 
 /**
  * Admin Jobs API endpoints (ROLE_ADMIN)
@@ -304,8 +408,8 @@ export const adminJobsApi = {
  */
 export const adminApplicationsApi = {
   // GET /api/admin/applications
-  getAllApplications: () =>
-    request('/admin/applications', {
+  getAllApplications: (params = {}) =>
+    request(`/admin/applications${buildQueryString(params)}`, {
       method: 'GET',
     }),
 
@@ -315,11 +419,49 @@ export const adminApplicationsApi = {
       method: 'GET',
     }),
 
+  // PATCH /api/admin/applications/{id}/approve
+  approveApplication: (id) =>
+    request(`/admin/applications/${id}/approve`, {
+      method: 'PATCH',
+    }),
+
+  // PATCH /api/admin/applications/{id}/reject
+  rejectApplication: (id, rejectionReason) =>
+    request(`/admin/applications/${id}/reject`, {
+      method: 'PATCH',
+      body: JSON.stringify({ rejectionReason }),
+    }),
+
   // PATCH /api/admin/applications/{id}/status
-  updateApplicationStatus: (id, status) =>
+  updateApplicationStatus: (id, status, rejectionReason) =>
     request(`/admin/applications/${id}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, rejectionReason }),
+    }),
+
+  // GET /api/admin/applications/future-candidates
+  getFutureCandidates: (search) =>
+    request(`/admin/applications/future-candidates${buildQueryString({ search })}`, {
+      method: 'GET',
+    }),
+
+  // PATCH /api/admin/applications/future-candidates/{id}/contact
+  markFutureCandidateContacted: (id, notes) =>
+    request(`/admin/applications/future-candidates/${id}/contact`, {
+      method: 'PATCH',
+      body: JSON.stringify({ notes }),
+    }),
+
+  // PATCH /api/admin/applications/future-candidates/{id}/withdraw-consent
+  withdrawFutureCandidateConsent: (id) =>
+    request(`/admin/applications/future-candidates/${id}/withdraw-consent`, {
+      method: 'PATCH',
+    }),
+
+  // POST /api/admin/applications/retention/cleanup
+  runRetentionCleanup: () =>
+    request('/admin/applications/retention/cleanup', {
+      method: 'POST',
     }),
 
   // Authenticated resume stream download (using JWT)
@@ -404,6 +546,270 @@ export const adminApplicantsApi = {
     }),
 };
 
+const buildQueryString = (params = {}) => {
+  const searchParams = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      searchParams.append(key, String(value));
+    }
+  });
+  const qs = searchParams.toString();
+  return qs ? `?${qs}` : '';
+};
+
+/**
+ * Admin Supervisors API endpoints (ROLE_ADMIN)
+ */
+export const adminSupervisorsApi = {
+  getAllSupervisors: (params = {}) =>
+    request(`/admin/supervisors${buildQueryString(params)}`, {
+      method: 'GET',
+    }),
+
+  getSupervisorById: (id) =>
+    request(`/admin/supervisors/${id}`, {
+      method: 'GET',
+    }),
+
+  createSupervisor: (supervisorData) =>
+    request('/admin/supervisors', {
+      method: 'POST',
+      body: JSON.stringify(supervisorData),
+    }),
+
+  updateSupervisor: (id, supervisorData) =>
+    request(`/admin/supervisors/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(supervisorData),
+    }),
+
+  updateSupervisorStatus: (id, enabled) =>
+    request(`/admin/supervisors/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+    }),
+};
+
+/**
+ * Admin Security Guards API endpoints (ROLE_ADMIN)
+ */
+export const adminGuardsApi = {
+  getAllGuards: (params = {}) =>
+    request(`/admin/guards${buildQueryString(params)}`, {
+      method: 'GET',
+    }),
+
+  getGuardById: (id) =>
+    request(`/admin/guards/${id}`, {
+      method: 'GET',
+    }),
+
+  createGuard: (guardData) =>
+    request('/admin/guards', {
+      method: 'POST',
+      body: JSON.stringify(guardData),
+    }),
+
+  updateGuard: (id, guardData) =>
+    request(`/admin/guards/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(guardData),
+    }),
+
+  assignSupervisor: (id, supervisorId) =>
+    request(`/admin/guards/${id}/assign-supervisor`, {
+      method: 'PATCH',
+      body: JSON.stringify({ supervisorId: supervisorId ?? null }),
+    }),
+
+  updateGuardStatus: (id, active) =>
+    request(`/admin/guards/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ active }),
+    }),
+
+  getOnboardingPrefill: (applicationId) =>
+    request(`/admin/guards/onboard/${applicationId}/prefill`, {
+      method: 'GET',
+    }),
+
+  createEmployeeFromApplication: (applicationId, payload) =>
+    request(`/admin/guards/onboard/${applicationId}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+};
+
+/**
+ * Admin Document Verification API endpoints (ROLE_ADMIN)
+ */
+export const adminDocumentsApi = {
+  getApprovedApplications: (params = {}) =>
+    request(`/admin/documents/applications${buildQueryString(params)}`, {
+      method: 'GET',
+    }),
+
+  getApplicationDocuments: (applicationId) =>
+    request(`/admin/documents/applications/${applicationId}`, {
+      method: 'GET',
+    }),
+
+  verifyDocuments: (applicationId) =>
+    request(`/admin/documents/applications/${applicationId}/verify`, {
+      method: 'PATCH',
+    }),
+
+  requestReupload: (applicationId, payload) =>
+    request(`/admin/documents/applications/${applicationId}/request-reupload`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+};
+
+/**
+ * Admin Attendance Reporting API endpoints (ROLE_ADMIN - read-only)
+ */
+export const adminAttendanceApi = {
+  getDailyReport: (params = {}) =>
+    request(`/admin/attendance/daily${buildQueryString(params)}`, {
+      method: 'GET',
+    }),
+
+  getMonthlyReport: (params = {}) =>
+    request(`/admin/attendance/monthly${buildQueryString(params)}`, {
+      method: 'GET',
+    }),
+};
+
+/**
+ * Admin Salary & Payroll Management API endpoints (ROLE_ADMIN ONLY)
+ */
+export const adminSalariesApi = {
+  getAllGuardSalaries: (params = {}) =>
+    request(`/admin/salaries${buildQueryString(params)}`, {
+      method: 'GET',
+    }),
+
+  getGuardSalaryHistory: (guardId) =>
+    request(`/admin/salaries/guard/${guardId}/history`, {
+      method: 'GET',
+    }),
+
+  saveOrUpdateSalary: (payload) =>
+    request('/admin/salaries', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+};
+
+export const adminPayrollApi = {
+  getPolicy: () =>
+    request('/admin/payroll/policy', {
+      method: 'GET',
+    }),
+
+  configurePolicy: (payload) =>
+    request('/admin/payroll/policy', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  getMonthlyPayroll: (params = {}) =>
+    request(`/admin/payroll${buildQueryString(params)}`, {
+      method: 'GET',
+    }),
+
+  createGuardPayroll: (payload) =>
+    request('/admin/payroll', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  generateMonthlyPayroll: (payload) =>
+    request('/admin/payroll/generate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getPayrollDetails: (id) =>
+    request(`/admin/payroll/${id}`, {
+      method: 'GET',
+    }),
+
+  recalculateDraft: (id, paidHolidayDays) =>
+    request(
+      `/admin/payroll/${id}/recalculate${buildQueryString({
+        paidHolidayDays: paidHolidayDays ?? undefined,
+      })}`,
+      {
+        method: 'POST',
+      }
+    ),
+
+  approvePayroll: (id, payload = {}) =>
+    request(`/admin/payroll/${id}/approve`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  markPayrollPaid: (id, payload) =>
+    request(`/admin/payroll/${id}/mark-paid`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  downloadSalarySlipPdf: (id, fallbackName) =>
+    downloadAuthorizedFile(`/api/admin/payroll/${id}/slip`, fallbackName || `salary_slip_${id}.pdf`),
+
+  exportMonthlyPayroll: ({ format = 'xlsx', ...params } = {}) => {
+    const ext = format === 'csv' ? 'csv' : 'xlsx';
+    const qs = buildQueryString({ ...params, format: ext });
+    return downloadAuthorizedFile(`/api/admin/payroll/export${qs}`, `bss_payroll.${ext}`);
+  },
+};
+
+/**
+ * Supervisor Portal API endpoints (ROLE_SUPERVISOR)
+ */
+export const supervisorApi = {
+  getDashboard: () =>
+    request('/supervisor/dashboard', {
+      method: 'GET',
+    }),
+
+  getAssignedGuards: (params = {}) =>
+    request(`/supervisor/guards${buildQueryString(params)}`, {
+      method: 'GET',
+    }),
+
+  getDailyAttendance: (params = {}) =>
+    request(`/supervisor/attendance/daily${buildQueryString(params)}`, {
+      method: 'GET',
+    }),
+
+  markAttendance: (payload) =>
+    request('/supervisor/attendance', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateAttendance: (id, payload) =>
+    request(`/supervisor/attendance/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  getAttendanceHistory: (params = {}) =>
+    request(`/supervisor/attendance/history${buildQueryString(params)}`, {
+      method: 'GET',
+    }),
+
+  getMonthlyReport: (params = {}) =>
+    request(`/supervisor/attendance/monthly${buildQueryString(params)}`, {
+      method: 'GET',
+    }),
+};
+
 export default {
   auth: authApi,
   jobs: jobsApi,
@@ -413,6 +819,15 @@ export default {
   adminApplications: adminApplicationsApi,
   adminContactQueries: adminContactQueriesApi,
   adminApplicants: adminApplicantsApi,
+  adminSupervisors: adminSupervisorsApi,
+  adminGuards: adminGuardsApi,
+  adminAttendance: adminAttendanceApi,
+  adminSalaries: adminSalariesApi,
+  adminPayroll: adminPayrollApi,
+  adminDocuments: adminDocumentsApi,
+  supervisor: supervisorApi,
+  fetchAuthorizedBlob,
+  downloadAuthorizedFile,
   getAuthToken,
   setAuthToken,
   clearAuthToken,

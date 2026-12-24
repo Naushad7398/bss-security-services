@@ -8,7 +8,7 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5 MB
 const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx']
 
 export const ApplicationModal = ({ job, isOpen, onClose }) => {
-  const { user, isAdmin } = useAuth()
+  const { user, isAdmin, isSupervisor } = useAuth()
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -199,22 +199,26 @@ export const ApplicationModal = ({ job, isOpen, onClose }) => {
 
         {/* Modal Body */}
         <div className="p-6 sm:p-8 max-h-[calc(85vh-80px)] overflow-y-auto">
-          {/* Admin Warning Guard */}
-          {isAdmin ? (
+          {/* Non-Applicant Warning Guard */}
+          {isAdmin || isSupervisor ? (
             <div className="text-center py-6">
               <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4 border border-amber-200">
                 <AlertCircle className="w-7 h-7" />
               </div>
-              <h3 className="text-lg font-black text-slate-900 mb-2">Administrator Access Detected</h3>
+              <h3 className="text-lg font-black text-slate-900 mb-2">
+                {isAdmin ? 'Administrator Access Detected' : 'Supervisor Access Detected'}
+              </h3>
               <p className="text-sm text-slate-600 max-w-md mx-auto mb-6">
-                Administrator accounts cannot submit candidate applications. Please switch to an applicant account to apply, or manage jobs from the Admin portal.
+                {isAdmin
+                  ? 'Administrator accounts cannot submit candidate applications. Please switch to an applicant account to apply, or manage jobs from the Admin portal.'
+                  : 'Supervisor accounts cannot submit candidate applications. Please switch to an applicant account to apply, or manage attendance from the Supervisor portal.'}
               </p>
               <div className="flex justify-center gap-3">
                 <Button onClick={onClose} variant="secondary" size="md">
                   Close
                 </Button>
-                <Button to="/admin" variant="primary" size="md">
-                  Go to Admin Portal
+                <Button to={isAdmin ? '/admin' : '/supervisor'} variant="primary" size="md">
+                  {isAdmin ? 'Go to Admin Portal' : 'Go to Supervisor Portal'}
                 </Button>
               </div>
             </div>

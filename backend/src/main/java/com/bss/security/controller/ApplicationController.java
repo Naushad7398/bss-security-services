@@ -4,8 +4,10 @@ import com.bss.security.dto.request.CreateApplicationRequest;
 import com.bss.security.dto.response.ApplicationResponse;
 import com.bss.security.security.UserPrincipal;
 import com.bss.security.service.ApplicationService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -33,9 +35,11 @@ public class ApplicationController {
     public ResponseEntity<ApplicationResponse> applyForJob(
             @PathVariable Long jobId,
             @Valid @ModelAttribute CreateApplicationRequest request,
-            @AuthenticationPrincipal UserPrincipal currentUser) {
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            HttpServletRequest httpRequest) {
 
-        ApplicationResponse response = applicationService.applyForJob(jobId, request, currentUser.getId());
+        ApplicationResponse response = applicationService.applyForJob(
+                jobId, request, currentUser.getId(), extractIp(httpRequest), httpRequest.getHeader("User-Agent"));
         return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 
@@ -44,8 +48,7 @@ public class ApplicationController {
     public ResponseEntity<List<ApplicationResponse>> getMyApplications(
             @AuthenticationPrincipal UserPrincipal currentUser) {
 
-        List<ApplicationResponse> applications = applicationService.getMyApplications(currentUser.getId());
-        return ResponseEntity.ok(applications);
+        return ResponseEntity.ok(applicationService.getMyApplications(currentUser.getId()));
     }
 
     @GetMapping("/api/applications/my/{id}")
@@ -54,11 +57,41 @@ public class ApplicationController {
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal currentUser) {
 
-        ApplicationResponse response = applicationService.getMyApplicationById(id, currentUser.getId());
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(applicationService.getMyApplicationById(id, currentUser.getId()));
+    }
+
+    @PatchMapping("/api/applications/my/{id}/withdraw-consent")
+    @PreAuthorize("hasRole('APPLICANT')")
+    public ResponseEntity<ApplicationResponse> withdrawFutureConsent(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            HttpServletRequest httpRequest) {
+
+        ApplicationResponse updated = applicationService.withdrawConsentByApplicant(
+                id, currentUser.getId(), extractIp(httpRequest), httpRequest.getHeader("User-Agent"));
+        return ResponseEntity.ok(updated);
+    }
+
+    @GetMapping("/api/applications/{id}/photo")
+    @PreAuthorize("hasAnyRole('APPLICANT', 'ADMIN')")
+    public ResponseEntity<Resource> viewCandidatePhoto(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            HttpServletRequest httpRequest) {
+
+        Resource photo = applicationService.getCandidatePhotoForDownload(
+                id, currentUser, extractIp(httpRequest), httpRequest.getHeader("User-Agent"));
+        String mimeType = applicationService.getCandidatePhotoMimeType(id);
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(MediaType.parseMediaType(mimeType))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"candidate_photo_" + id + "\"")
+                .body(photo);
     }
 
     @GetMapping("/api/applications/{id}/resume")
+    @PreAuthorize("hasAnyRole('APPLICANT', 'ADMIN')")
     public ResponseEntity<Resource> downloadResume(
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal currentUser) {
@@ -76,8 +109,17 @@ public class ApplicationController {
         }
 
         return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
                 .contentType(MediaType.parseMediaType(contentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + downloadFileName + "\"")
                 .body(resource);
+    }
+
+    private String extractIp(HttpServletRequest request) {
+        String xf = request.getHeader("X-Forwarded-For");
+        if (xf != null && !xf.isBlank()) {
+            return xf.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 }

@@ -82,19 +82,29 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(authorize -> authorize
-                        // Public authentication endpoints
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+                        // Public authentication & password recovery endpoints
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/auth/register",
+                                "/api/auth/login",
+                                "/api/auth/forgot-password",
+                                "/api/auth/verify-otp",
+                                "/api/auth/resend-otp",
+                                "/api/auth/reset-password").permitAll()
                         // Public job endpoints (for public Careers page)
                         .requestMatchers(HttpMethod.GET, "/api/jobs/**").permitAll()
-                        // Applicant-only job application endpoint
+                        // Applicant-only job application & document endpoints
                         .requestMatchers(HttpMethod.POST, "/api/jobs/*/apply").hasRole("APPLICANT")
+                        .requestMatchers("/api/applications/my/**").hasRole("APPLICANT")
                         // Public contact enquiry endpoint
                         .requestMatchers(HttpMethod.POST, "/api/contact").permitAll()
                         // Admin-only endpoints
+                        .requestMatchers("/api/admin/payroll/**", "/api/admin/salaries/**").hasRole("ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        // Authenticated endpoints (applicant or admin)
+                        // Supervisor-only endpoints
+                        .requestMatchers("/api/supervisor/**").hasRole("SUPERVISOR")
+                        // Authenticated endpoints (applicant, supervisor, or admin)
                         .requestMatchers("/api/auth/me").authenticated()
-                        .requestMatchers("/api/applications/**").authenticated()
+                        .requestMatchers("/api/applications/**").hasAnyRole("APPLICANT", "ADMIN")
                         // Any other request must be authenticated
                         .anyRequest().authenticated()
                 );
@@ -114,7 +124,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList("Authorization", "authorization", "Content-Type", "content-type", "X-Requested-With", "x-requested-with", "Accept", "accept", "Origin", "origin"));
-        configuration.setExposedHeaders(Arrays.asList("Authorization", "authorization"));
+        configuration.setExposedHeaders(Arrays.asList("Authorization", "authorization", "Content-Disposition"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

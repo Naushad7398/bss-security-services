@@ -34,8 +34,13 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
 
   // 3. Role-based check: if allowedRoles is specified, ensure user.role is authorized
   if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
-    // Authenticated user lacks permission (e.g. APPLICANT accessing ADMIN route)
-    // Redirect safely to a safe fallback without exposing protected content
+    // Redirect safely to the user's own authorized portal without exposing protected content
+    if (user.role === 'ADMIN') {
+      return <Navigate to="/admin" replace />
+    }
+    if (user.role === 'SUPERVISOR') {
+      return <Navigate to="/supervisor" replace />
+    }
     return <Navigate to="/careers" replace />
   }
 

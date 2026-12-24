@@ -1,8 +1,6 @@
 package com.bss.security.dto.request;
 
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import org.springframework.web.multipart.MultipartFile;
 
 public class CreateApplicationRequest {
@@ -11,43 +9,32 @@ public class CreateApplicationRequest {
     @Size(max = 150, message = "Full name must not exceed 150 characters")
     private String fullName;
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Please provide a valid email address")
-    @Size(max = 150, message = "Email must not exceed 150 characters")
-    private String email;
+    @NotBlank(message = "Full address is required")
+    @Size(max = 500, message = "Full address must not exceed 500 characters")
+    private String address;
 
-    @NotBlank(message = "Phone number is required")
-    @Size(max = 20, message = "Phone number must not exceed 20 characters")
+    @NotBlank(message = "Mobile number is required")
+    @Size(min = 10, max = 20, message = "Mobile number must be between 10 and 20 characters")
     private String phone;
 
-    @NotBlank(message = "Education is required")
-    @Size(max = 255, message = "Education must not exceed 255 characters")
-    private String education;
+    @NotNull(message = "Height in feet is required")
+    @Min(value = 4, message = "Height in feet must be between 4 and 7")
+    @Max(value = 7, message = "Height in feet must be between 4 and 7")
+    private Integer heightFeet;
 
-    @NotBlank(message = "Experience is required")
-    @Size(max = 255, message = "Experience must not exceed 255 characters")
-    private String experience;
+    @NotNull(message = "Height in inches is required")
+    @Min(value = 0, message = "Height in inches must be between 0 and 11")
+    @Max(value = 11, message = "Height in inches must be between 0 and 11")
+    private Integer heightInches;
 
-    private String skills;
+    @AssertTrue(message = "You must accept the mandatory declaration before submitting")
+    private boolean declarationAccepted;
 
-    private String coverLetter;
+    private boolean futureRecruitmentConsent = false;
 
-    private MultipartFile resume;
+    private MultipartFile photo;
 
     public CreateApplicationRequest() {
-    }
-
-    public CreateApplicationRequest(String fullName, String email, String phone,
-                                  String education, String experience, String skills,
-                                  String coverLetter, MultipartFile resume) {
-        this.fullName = fullName;
-        this.email = email;
-        this.phone = phone;
-        this.education = education;
-        this.experience = experience;
-        this.skills = skills;
-        this.coverLetter = coverLetter;
-        this.resume = resume;
     }
 
     public String getFullName() {
@@ -58,12 +45,12 @@ public class CreateApplicationRequest {
         this.fullName = fullName;
     }
 
-    public String getEmail() {
-        return email;
+    public String getAddress() {
+        return address;
     }
 
-    public void setEmail(String email) {
-        this.email = email;
+    public void setAddress(String address) {
+        this.address = address;
     }
 
     public String getPhone() {
@@ -74,43 +61,43 @@ public class CreateApplicationRequest {
         this.phone = phone;
     }
 
-    public String getEducation() {
-        return education;
+    public Integer getHeightFeet() {
+        return heightFeet;
     }
 
-    public void setEducation(String education) {
-        this.education = education;
+    public void setHeightFeet(Integer heightFeet) {
+        this.heightFeet = heightFeet;
     }
 
-    public String getExperience() {
-        return experience;
+    public Integer getHeightInches() {
+        return heightInches;
     }
 
-    public void setExperience(String experience) {
-        this.experience = experience;
+    public void setHeightInches(Integer heightInches) {
+        this.heightInches = heightInches;
     }
 
-    public String getSkills() {
-        return skills;
+    public boolean isDeclarationAccepted() {
+        return declarationAccepted;
     }
 
-    public void setSkills(String skills) {
-        this.skills = skills;
+    public void setDeclarationAccepted(boolean declarationAccepted) {
+        this.declarationAccepted = declarationAccepted;
     }
 
-    public String getCoverLetter() {
-        return coverLetter;
+    public boolean isFutureRecruitmentConsent() {
+        return futureRecruitmentConsent;
     }
 
-    public void setCoverLetter(String coverLetter) {
-        this.coverLetter = coverLetter;
+    public void setFutureRecruitmentConsent(boolean futureRecruitmentConsent) {
+        this.futureRecruitmentConsent = futureRecruitmentConsent;
     }
 
-    public MultipartFile getResume() {
-        return resume;
+    public MultipartFile getPhoto() {
+        return photo;
     }
 
-    public void setResume(MultipartFile resume) {
-        this.resume = resume;
+    public void setPhoto(MultipartFile photo) {
+        this.photo = photo;
     }
 }

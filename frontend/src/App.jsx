@@ -6,10 +6,13 @@ import AppRoutes from './routes/AppRoutes'
 
 function AppShell() {
   const location = useLocation()
-  const isAdminRoute =
-    location.pathname === '/admin' || location.pathname.startsWith('/admin/')
+  const isPortalRoute =
+    location.pathname === '/admin' ||
+    location.pathname.startsWith('/admin/') ||
+    location.pathname === '/supervisor' ||
+    location.pathname.startsWith('/supervisor/')
 
-  if (isAdminRoute) {
+  if (isPortalRoute) {
     return <AppRoutes />
   }
 

@@ -11,15 +11,27 @@ import {
   TrendingUp,
   Shield,
   PlusCircle,
+  UserCheck,
+  Users,
+  CalendarCheck,
 } from 'lucide-react'
 import Button from '../../components/common/Button'
-import { adminJobsApi, adminApplicationsApi } from '../../services/api'
+import {
+  adminJobsApi,
+  adminApplicationsApi,
+  adminSupervisorsApi,
+  adminGuardsApi,
+  adminAttendanceApi,
+} from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 
 export const AdminDashboard = () => {
   const { user } = useAuth()
   const [jobs, setJobs] = useState([])
   const [applications, setApplications] = useState([])
+  const [supervisors, setSupervisors] = useState([])
+  const [guards, setGuards] = useState([])
+  const [dailyAttendance, setDailyAttendance] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -28,12 +40,18 @@ export const AdminDashboard = () => {
     setError('')
     try {
       // Concurrently query real backend admin endpoints
-      const [jobsData, appsData] = await Promise.all([
+      const [jobsData, appsData, supsData, guardsData, dailyData] = await Promise.all([
         adminJobsApi.getAllJobs(),
         adminApplicationsApi.getAllApplications(),
+        adminSupervisorsApi.getAllSupervisors(),
+        adminGuardsApi.getAllGuards(),
+        adminAttendanceApi.getDailyReport(),
       ])
       setJobs(Array.isArray(jobsData) ? jobsData : [])
       setApplications(Array.isArray(appsData) ? appsData : [])
+      setSupervisors(Array.isArray(supsData) ? supsData : [])
+      setGuards(Array.isArray(guardsData) ? guardsData : [])
+      setDailyAttendance(dailyData || null)
     } catch (err) {
       setError(err.message || 'Failed to fetch administrative data. Verify backend connection.')
     } finally {
@@ -51,10 +69,17 @@ export const AdminDashboard = () => {
   const draftJobs = jobs.filter((j) => j.status === 'DRAFT').length
   const totalApplications = applications.length
   const pendingReviewApps = applications.filter(
-    (a) => a.status === 'APPLIED' || a.status === 'UNDER_REVIEW'
+    (a) => a.status === 'PENDING'
   ).length
-  const shortlistedApps = applications.filter((a) => a.status === 'SHORTLISTED').length
-  const selectedApps = applications.filter((a) => a.status === 'SELECTED').length
+  const approvedApps = applications.filter((a) => a.status === 'APPROVED').length
+  const docsVerifiedApps = applications.filter(
+    (a) => a.documentVerificationStatus === 'VERIFIED'
+  ).length
+
+  const activeSupervisors = supervisors.filter((s) => s.enabled).length
+  const activeGuards = guards.filter((g) => g.active).length
+  const todayPresent = dailyAttendance?.summary?.presentCount || 0
+  const todayPending = dailyAttendance?.summary?.pendingCount || 0
 
   const recentApplications = applications.slice(0, 5)
   const recentJobs = jobs.slice(0, 5)
@@ -154,7 +179,7 @@ export const AdminDashboard = () => {
                 </p>
                 <p className="text-2xl sm:text-3xl font-black text-amber-600">{pendingReviewApps}</p>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Applied or Under Review
+                  Pending initial review
                 </p>
               </div>
               <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-200 shrink-0">
@@ -162,23 +187,82 @@ export const AdminDashboard = () => {
               </div>
             </div>
 
-            {/* Selected Candidates */}
+            {/* Approved / Verified */}
             <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Selected / Shortlisted
+                  Approved / Docs Verified
                 </p>
                 <p className="text-2xl sm:text-3xl font-black text-emerald-600">
-                  {selectedApps} <span className="text-sm font-semibold text-slate-400">/ {shortlistedApps}</span>
+                  {approvedApps} <span className="text-sm font-semibold text-slate-400">/ {docsVerifiedApps}</span>
                 </p>
                 <p className="text-[11px] text-emerald-700 font-semibold mt-1">
-                  Selected vs Shortlisted
+                  Approved vs Docs Verified
                 </p>
               </div>
               <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200 shrink-0">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
             </div>
+          </div>
+
+          {/* Workforce & Guard Attendance Operations */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+            <Link
+              to="/admin/supervisors"
+              className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-amber-400 hover:shadow-md transition-all flex items-center justify-between gap-4"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Supervisors
+                </p>
+                <p className="text-2xl font-black text-slate-900 mt-1">{supervisors.length}</p>
+                <p className="text-[11px] text-emerald-700 font-semibold mt-1">
+                  {activeSupervisors} active accounts →
+                </p>
+              </div>
+              <div className="w-11 h-11 rounded-xl bg-[#0a192f] text-amber-400 flex items-center justify-center shrink-0">
+                <UserCheck className="w-5 h-5" />
+              </div>
+            </Link>
+
+            <Link
+              to="/admin/guards"
+              className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-amber-400 hover:shadow-md transition-all flex items-center justify-between gap-4"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Security Guards
+                </p>
+                <p className="text-2xl font-black text-slate-900 mt-1">{guards.length}</p>
+                <p className="text-[11px] text-amber-700 font-semibold mt-1">
+                  {activeGuards} active duty guards →
+                </p>
+              </div>
+              <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0">
+                <Users className="w-5 h-5" />
+              </div>
+            </Link>
+
+            <Link
+              to="/admin/attendance"
+              className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-amber-400 hover:shadow-md transition-all flex items-center justify-between gap-4"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Today&apos;s Attendance (IST)
+                </p>
+                <p className="text-2xl font-black text-emerald-600 mt-1">
+                  {todayPresent} <span className="text-xs font-bold text-slate-400">present</span>
+                </p>
+                <p className="text-[11px] text-slate-600 font-semibold mt-1">
+                  {todayPending} pending marking →
+                </p>
+              </div>
+              <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0">
+                <CalendarCheck className="w-5 h-5" />
+              </div>
+            </Link>
           </div>
 
           {/* Quick Tables: Recent Applications & Active Jobs */}
